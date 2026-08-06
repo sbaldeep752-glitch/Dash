@@ -1,0 +1,67 @@
+{
+  "winner": "catboost",
+  "kind": "single",
+  "model_file": "wh065_champion_catboost_3var.cbm",
+  "model_file_joblib": "wh065_champion_catboost_3var.pkl",
+  "feature_order": [
+    "ws_corrected",
+    "turbulence_intensity",
+    "NAC_TempOutdoor",
+    "ROT_RotSpeed",
+    "ROT_PitchAngleAvg",
+    "air_density",
+    "yaw_error"
+  ],
+  "target": "TUR_ActivePower",
+  "controllables": [
+    "ROT_PitchAngleAvg",
+    "ROT_RotSpeed",
+    "yaw_error"
+  ],
+  "environmentals_fixed": [
+    "ws_corrected",
+    "turbulence_intensity",
+    "NAC_TempOutdoor",
+    "air_density"
+  ],
+  "params": {
+    "iterations": 700,
+    "learning_rate": 0.06,
+    "depth": 8,
+    "loss_function": "RMSE",
+    "monotone_constraints": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "random_seed": 42,
+    "thread_count": 4
+  },
+  "monotone_note": "monotone_constraints index 0 = ws_corrected, increasing; all other features unconstrained",
+  "trained_on": {
+    "pool_rows": 24324,
+    "split": "chronological, first 85% of the std-available cleaned set",
+    "test_rows": 4292,
+    "test_span": [
+      "2026-05-14 22:15:00",
+      "2026-06-10 11:55:00"
+    ]
+  },
+  "test_rmse_kw": 38.50097168775689,
+  "reproduction_check": {
+    "vs": "pred_current_kw in the RAW 3-var run CSVs",
+    "rows": 4292,
+    "max_abs_diff_kw": 4.547473508864641e-13,
+    "exact": true
+  },
+  "provenance": "v3 reference-run champion spec (700/0.06/depth 8), refit locally. NOT the production bakeoff winner from best_params/ \u2014 reused verbatim so 3-var vs 2-var vs RAW comparisons hold.",
+  "library_versions": {
+    "catboost": "1.2.10",
+    "numpy": "2.4.4",
+    "pandas": "3.0.2"
+  }
+}
