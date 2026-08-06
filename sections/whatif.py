@@ -123,9 +123,27 @@ def render():
                     f"{AXIS_LABEL[ax]} ({AXIS_UNIT[ax]})", options=opts, key=k))
 
     p_now = float(twin.predict(build_feature_frame(row, chosen))[0])
+    p_cur = float(twin.predict(
+        build_feature_frame(row, {ax: bnd[ax]["op"] for ax in CONTROLLABLES}))[0])
 
-    # -------------------------------------------------------------------- table
+    n_reachable = int(np.prod([len(grids[ax]) for ax in CONTROLLABLES]))
+
+    # ------------------------------------------------------------------- power
     with right:
+        theme.h3("Predicted power")
+        m_cur, m_opt, m_wif = st.columns(3)
+        m_cur.metric("Current", f"{p_cur:,.1f} kW")
+        m_opt.metric("Optimized", f"{p_rec:,.1f} kW", f"{p_rec - p_cur:+,.1f} kW")
+        m_wif.metric("What-if", f"{p_now:,.1f} kW", f"{p_now - p_cur:+,.1f} kW")
+        cap = (f"Deltas are vs current, same row. Optimized is the best of {n_reachable:,} "
+               f"reachable settings, so the what-if value cannot exceed it. All three "
+               f"scored by {twin.label}.")
+        if p_rec < p_cur - 1e-6:
+            cap += (" — On this row the best reachable setting scores *below* the measured one: "
+                    "the current setpoint lies outside the local window, so no improvement is "
+                    "available here.")
+        st.caption(cap)
+
         st.dataframe(pd.DataFrame({
             "Axis": [AXIS_LABEL[ax] for ax in CONTROLLABLES],
             "Current": [bnd[ax]["op"] for ax in CONTROLLABLES],

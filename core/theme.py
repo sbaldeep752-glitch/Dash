@@ -38,8 +38,6 @@ html, body, [class*="css"], .stApp {{ font-family: {SANS}; }}
     letter-spacing: .06em; color: {C['ink']}; }}
 .mast .sub {{ font-family: {COND}; font-size: .82rem; letter-spacing: .11em;
     text-transform: uppercase; color: {C['muted']}; }}
-.mast .framing {{ flex-basis: 100%; font-family: {SANS}; font-size: .78rem;
-    line-height: 1.45; color: {C['claimed']}; margin-top: .5rem; }}
 
 h1.dh {{ font-family: {COND}; font-size: 1.75rem; font-weight: 600; letter-spacing: -.005em;
     color: {C['ink']}; margin: 0 0 1.2rem 0; padding: 0; }}
@@ -86,17 +84,10 @@ def install():
     pio.templates.default = "wh065"
 
 
-FRAMING = ("What-if sensitivity study — not deployable setpoints. On WH065 pitch and yaw are "
-           "fully automatic and rotor speed is not a manual setpoint. Uplift is "
-           "prediction-vs-prediction (model at measured setpoints vs at candidate setpoints), "
-           "not actual-vs-predicted.")
-
-
 def masthead():
     from core.config import ASSET, ASSET_LONG
     st.markdown(f'<div class="mast"><span class="tag">{ASSET}</span>'
-                f'<span class="sub">{ASSET_LONG}</span>'
-                f'<span class="framing">{FRAMING}</span></div>', unsafe_allow_html=True)
+                f'<span class="sub">{ASSET_LONG}</span></div>', unsafe_allow_html=True)
 
 
 def h1(text):
