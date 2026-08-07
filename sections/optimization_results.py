@@ -82,7 +82,7 @@ HOVER = ("<b>%{customdata[0]}</b><br>"
          "<extra></extra>")
 
 
-def _figure(d: pd.DataFrame, xcol: str, sel: list[int], title: str, xtitle: str):
+def _figure(d: pd.DataFrame, xcol: str, sel: list[int], title: str, xtitle: str, drag):
     """One chart. `sel` rows get a bright ring; unselected dim when a selection
     is active, so the linked highlight is visible without changing series color.
 
@@ -122,7 +122,7 @@ def _figure(d: pd.DataFrame, xcol: str, sel: list[int], title: str, xtitle: str)
 
     fig.update_layout(title=title, height=380, xaxis_title=xtitle,
                       yaxis_title="power (kW)", hovermode="closest",
-                      clickmode="event+select", dragmode="select",
+                      clickmode="event+select", dragmode=drag,
                       legend=dict(font=dict(size=10)))
     return fig, data_curves
 
@@ -145,6 +145,39 @@ def render():
 
     d = _frame(data.top_by_wind_bin())
 
+    theme.h2("Power vs wind · power vs time")
+
+    # -------------------------------------------------------------- pick controls
+    # `nonce` is appended to both chart keys. Bumping it gives Streamlit fresh
+    # widget keys, which is the only reliable way to drop Plotly's own retained
+    # selection box — clearing our list alone would be re-populated from the old
+    # widget state on the next rerun.
+    nonce = st.session_state.setdefault("or_nonce", 0)
+
+    bar, _sp = st.columns([2.4, 1])
+    with bar:
+        cmode, cclear = st.columns([2, 1])
+        # `or_mode` is deliberately NOT nonce-keyed: resetting must not throw away
+        # the chosen pick mode, and a nonce-keyed radio would be read before the
+        # fresh key exists.
+        mode = cmode.radio("Pick mode", ["Point", "Box"], horizontal=True, key="or_mode",
+                           help="Point clicks one row at a time. Box drags a region.")
+        cclear.write("")
+        if cclear.button("Reset selection", key="or_clear", **theme.FULL):
+            st.session_state["or_sel"] = []
+            st.session_state["or_nonce"] = nonce + 1
+            st.rerun()
+
+    # Changing mode drops the old selection and remints the chart keys, so a box
+    # region cannot linger once you switch to single-point picking.
+    if st.session_state.get("or_last_mode") not in (None, mode):
+        st.session_state["or_sel"] = []
+        st.session_state["or_nonce"] = nonce = nonce + 1
+    st.session_state["or_last_mode"] = mode
+
+    kw = f"or_wind::{nonce}"
+    kt = f"or_time::{nonce}"
+
     # ------------------------------------------------------------------ selection
     # Either chart may drive. Read both and union, so a click in one lights up the
     # other on the same rerun.
@@ -162,29 +195,35 @@ def render():
                 if p.get("point_index") is not None and p.get("curve_number") in keep]
 
     prev = st.session_state.get("or_sel", [])
-    ev_w = st.session_state.get("or_wind")
-    ev_t = st.session_state.get("or_time")
+    ev_w = st.session_state.get(kw)
+    ev_t = st.session_state.get(kt)
     now = sorted(set(picked(ev_w, False)) | set(picked(ev_t, True)))
     sel = now if now else ([] if (ev_w or ev_t) else prev)
     sel = [i for i in sel if 0 <= i < len(d)]
+    # Point mode is one row at a time; the three series stack at one x, so a single
+    # click can report the same row from more than one curve.
+    if mode == "Point" and len(sel) > 1:
+        sel = sel[:1] if not prev else [i for i in sel if i not in prev][:1] or sel[:1]
     st.session_state["or_sel"] = sel
 
-    theme.h2("Power vs wind · power vs time")
     st.caption(f"Top {len(d):,} deploy-Valid rows that comply with operating history, "
                "ranked by predicted uplift within each 0.5 m/s wind bin. Both charts show "
-               "the same rows — hover either for the full picture, click or drag to link "
-               "the highlight and open the row detail below.")
+               "the same rows — hover either for the full picture, "
+               f"{'click a point' if mode == 'Point' else 'drag a box'} to link the "
+               "highlight and open the row detail below.")
 
-    fig_w, _ = _figure(d, "wind", sel, "Power vs wind", "wind speed (m/s)")
-    fig_t, _ = _figure(d, "ts", sel, "Power vs time", "timestamp")
+    drag = "select" if mode == "Box" else False
+    smode = ("points", "box") if mode == "Box" else ("points",)
+    fig_w, _ = _figure(d, "wind", sel, "Power vs wind", "wind speed (m/s)", drag)
+    fig_t, _ = _figure(d, "ts", sel, "Power vs time", "timestamp", drag)
 
     left, right = st.columns(2, gap="medium")
     with left:
-        st.plotly_chart(fig_w, key="or_wind", on_select="rerun",
-                        selection_mode=("points", "box"), **theme.FULL)
+        st.plotly_chart(fig_w, key=kw, on_select="rerun",
+                        selection_mode=smode, **theme.FULL)
     with right:
-        st.plotly_chart(fig_t, key="or_time", on_select="rerun",
-                        selection_mode=("points", "box"), **theme.FULL)
+        st.plotly_chart(fig_t, key=kt, on_select="rerun",
+                        selection_mode=smode, **theme.FULL)
 
     # --------------------------------------------------------------- row detail
     if sel:
@@ -195,9 +234,6 @@ def render():
                          k: (st.column_config.NumberColumn(lab, format=f)
                              if f else st.column_config.TextColumn(lab))
                          for k, lab, f in DETAIL})
-        if st.button("Clear selection", key="or_clear"):
-            st.session_state["or_sel"] = []
-            st.rerun()
     else:
-        st.caption("Click a point in either chart to see that row's settings, "
-                   "current → recommended.")
+        st.caption(f"{'Click a point' if mode == 'Point' else 'Drag a box'} in either chart "
+                   "to see that row's settings, current → recommended.")

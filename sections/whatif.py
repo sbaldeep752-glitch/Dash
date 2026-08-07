@@ -1,4 +1,4 @@
-"""What-if — three controllers, one table, three graphs.
+"""What-if — three controllers, the power comparison, one table.
 
 The levers cannot leave the row's own local bounds, and no reachable setting can
 out-produce the recommendation. Both properties are exact rather than approximate,
@@ -8,18 +8,14 @@ Each axis is discretised into `GRID` values spanning exactly its local window, s
 the reachable settings are a finite set of GRID^3 combinations. The recommendation
 is the arg-max of the scoring model over that whole set. A slider combination that
 beat it would have to lie outside the set it was taken from, which is impossible.
-
-Sweeping the graphs on the same lattice keeps the plotted curve inside the same
-guarantee, so no drawn point ever sits above the recommendation line.
 """
 import numpy as np
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 from core import data, theme
 from core.bounds import row_bounds
-from core.config import AXIS_LABEL, AXIS_UNIT, C, CONTROLLABLES, FEATURES
+from core.config import AXIS_LABEL, AXIS_UNIT, CONTROLLABLES, FEATURES
 from core.model import build_feature_frame, load_twin
 
 GRID = 25
@@ -154,30 +150,3 @@ def render():
             "Chosen": st.column_config.NumberColumn(format="%.3f"),
         })
 
-    # ------------------------------------------------------------------- graphs
-    cols = st.columns(3)
-    for col, ax in zip(cols, CONTROLLABLES):
-        g = grids[ax]
-        with col:
-            if len(g) == 1:
-                continue
-            sweep = pd.concat([build_feature_frame(row, {**chosen, ax: float(v)}) for v in g],
-                              ignore_index=True)
-            preds = twin.predict(sweep)
-
-            fig = go.Figure()
-            fig.add_trace(go.Scatter(x=g, y=preds, mode="lines", name="model",
-                                     line=dict(color=C["rescored"], width=2, shape="hv")))
-            fig.add_hline(y=p_rec, line=dict(color=C["claimed"], width=1.2, dash="dash"))
-            fig.add_vline(x=rec[ax], line=dict(color=C["claimed"], width=1.2, dash="dash"),
-                          annotation_text="rec", annotation_font_size=9)
-            fig.add_vline(x=bnd[ax]["op"], line=dict(color=C["measured"], width=1.2),
-                          annotation_text="current", annotation_font_size=9)
-            fig.add_trace(go.Scatter(x=[chosen[ax]], y=[p_now], mode="markers", name="chosen",
-                                     marker=dict(size=11, color=C["violet"], symbol="diamond",
-                                                 line=dict(width=1, color=C["ink"]))))
-            fig.update_layout(title=f"{AXIS_LABEL[ax]} ({AXIS_UNIT[ax]})", height=340,
-                              xaxis_title=f"{AXIS_LABEL[ax].lower()} ({AXIS_UNIT[ax]})",
-                              yaxis_title="predicted power (kW)",
-                              legend=dict(font=dict(size=9)))
-            st.plotly_chart(fig, **theme.FULL)
